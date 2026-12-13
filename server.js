@@ -1371,7 +1371,7 @@ http.createServer(async (req, res) => {
     }
     if (p === '/api/react' && req.method === 'POST') {
       const { chat_id, message_id, emoji } = JSON.parse(await readBody(req));
-      try { await api(s, 'setMessageReaction', { chat_id: cid(chat_id), message_id, reaction: emoji ? [{ type: 'reaction_emoji', emoji }] : [] }); } catch (e) { throw bad('Reaction failed - Telegram only lets the bot react and see reactions in chats where it is an admin (never in 1:1 chats). ' + e.message); }
+      try { await api(s, 'setMessageReaction', { chat_id: cid(chat_id), message_id, reaction: emoji ? [{ type: 'emoji', emoji }] : [] }); } catch (e) { throw bad('Reaction failed - Telegram only lets the bot react and see reactions in chats where it is an admin (never in 1:1 chats). ' + e.message); }
       const c = s.chats[chat_id], mm = c && c.msgs.find(x => x.id === message_id);
       if (mm) {
         const rs = new Map((mm.reactions || []).map(r => [r.emoji, { ...r }]));
