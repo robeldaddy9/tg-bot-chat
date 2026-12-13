@@ -116,7 +116,7 @@ const HTML = [
   "  .stt{display:inline-flex;gap:3px;align-items:center;font-size:11px;color:var(--mu);margin-left:6px;vertical-align:middle;white-space:nowrap}",
   ".rcs{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}",
   ".rc{display:inline-flex;gap:4px;align-items:center;background:var(--c2);border:1px solid var(--ln);border-radius:12px;padding:2px 8px;font-size:13px;color:var(--tx)}",
-  ".rc:hover{background:var(--hov)}.rc.add{color:var(--mu);padding:2px 6px}.rc.add:hover{color:var(--tx)}",
+  ".rc.add{color:var(--mu);padding:2px 6px;opacity:.5}.msg:hover .rc.add{opacity:1}.rc.add:hover{color:var(--tx);opacity:1}",
   ".rc.on{background:color-mix(in srgb,var(--accent) 22%,transparent);border-color:var(--accent)}",
   ".rc span{font-size:12px;color:var(--mu)}",
   ".rpick{position:fixed;display:grid;grid-template-columns:repeat(6,1fr);gap:2px;background:var(--c3);border:1px solid var(--ln);border-radius:10px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.45);z-index:60}",
@@ -150,7 +150,6 @@ const HTML = [
   ".file b{display:block;font-weight:500;color:var(--accent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.file small{color:var(--mu)}",
   ".file .ib{width:28px;height:28px}",
   ".compact .msg.first{margin-top:8px}.compact .t{line-height:1.3}",
-  ".noav .msg{grid-template-columns:0 minmax(0,1fr);gap:0}.noav .gut{display:none}",
   "/* composer */",
   "#up{padding:6px 16px;font-size:13px;color:var(--mu);display:flex;gap:10px;align-items:center}",
   "#up progress{flex:1;height:6px;accent-color:var(--accent)}",
@@ -255,7 +254,7 @@ const HTML = [
   "",
   "<div id=\"app\" hidden>",
   "  <aside>",
-  "    <div class=\"sh\" title=\"Search (Ctrl+K)\"><span data-i=\"search\" data-s=\"16\"></span><input type=\"text\" id=\"q\" placeholder=\"Search chats, messages, people\" autocomplete=\"off\" aria-label=\"Search chats, messages, people\"></div>",
+  "    <div class=\"sh\" title=\"Search (Ctrl+K)\"><span class=\"i\" data-i=\"search\" data-s=\"16\"></span><input type=\"text\" id=\"q\" placeholder=\"Search chats, messages, people\" autocomplete=\"off\" aria-label=\"Search chats, messages, people\"></div>",
   "    <div id=\"list\"></div>",
   "    <div class=\"me\">",
   "      <span id=\"meav\"></span>",
@@ -369,7 +368,7 @@ const HTML = [
   "const paintIcons = () => $$('[data-i]').forEach(e => { if (!e.firstChild || e.dataset.p !== e.dataset.i) { e.insertAdjacentHTML('afterbegin', ic(e.dataset.i, +e.dataset.s || 18)); e.dataset.p = e.dataset.i; } });",
   "",
   "// ---------- preferences ----------",
-  "const DEF = { theme:'dark', accent:'#5865f2', font:15, density:'cozy', radius:8, clock24:false, avatars:true, desktop:true, sound:true, tone:'ping', volume:.5,",
+  "const DEF = { theme:'dark', accent:'#5865f2', font:15, density:'cozy', radius:8, clock24:false, desktop:true, sound:true, tone:'ping', volume:.5,",
   "  muted:[], gif:true, compress:true, imgSize:400, sbw:300, sbwLast:300 };",
   "let prefs = { ...DEF, ...JSON.parse(localStorage.getItem('prefs') || '{}') };",
   "const savePrefs = () => localStorage.setItem('prefs', JSON.stringify(prefs));",
@@ -377,14 +376,31 @@ const HTML = [
   "  const d = document.documentElement;",
   "  d.dataset.theme = prefs.theme === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : prefs.theme;",
   "  d.style.setProperty('--accent', prefs.accent); d.style.setProperty('--fs', prefs.font + 'px'); d.style.setProperty('--r', prefs.radius + 'px');",
-  "  document.body.classList.toggle('compact', prefs.density === 'compact'); document.body.classList.toggle('noav', !prefs.avatars);",
+  "  document.body.classList.toggle('compact', prefs.density === 'compact');",
   "}",
   "applyPrefs(); matchMedia('(prefers-color-scheme: light)').addEventListener('change', applyPrefs);",
   "",
   "// ---------- state & helpers ----------",
   "let user, me, chats = {}, active = null, msgs = [], replyTo = null, editing = null, es, menuMsg = null;",
   "const esc = s => String(s == null ? '' : s).replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));",
-  "const linkify = s => esc(s).replace(/https?:\\/\\/[^\\s<]+/g, u => `<a href=\"${u}\" target=\"_blank\" rel=\"noopener\">${u}</a>`);",
+  "const linkify = s => esc(s)",
+  "  .replace(/(https?:\\/\\/[^\\s<]+)/g, u => {",
+  "    const m = u.match(/^https?:\\/\\/t\\.me\\/(?:c\\/(\\d+)(?:\\/(\\d+))?\\/?|([A-Za-z0-9_]{4,32})\\/?)?(\\?.*)?$/);",
+  "    if (m && (m[1] || m[3])) return `<a href=\"${u}\" data-tme=\"${m[1] ? \'c\' + m[1] + (m[2] ? \'/\' + m[2] : \'\') : m[3]}\" target=\"_blank\" rel=\"noopener\">${u}</a>`;",
+  "    return `<a href=\"${u}\" target=\"_blank\" rel=\"noopener\">${u}</a>`;",
+  "  })",
+  "  .replace(/(^|[^\\/\\w])@([A-Za-z0-9_]{5,32})\\b/g, '$1<a href=\"#\" data-tme=\"$2\">@$2</a>');",
+  "async function openRef(ref) {",
+  "  if (!ref) return;",
+  "  let v = ref, mid = null;",
+  "  if (/^c\\d+(\\/\\d+)?$/.test(ref)) { const a = ref.slice(1).split(\'/\'); v = \'-100\' + a[0]; mid = a[1] || null; }",
+  "  try {",
+  "    if (chats[v]) return openChat(v).then(() => mid && jumpTo(mid));",
+  "    const { chat } = await j(\'/api/open\', { ref: v });",
+  "    chats[chat.id] = chat;",
+  "    openChat(chat.id).then(() => mid && jumpTo(mid));",
+  "  } catch (x) { toast(x.message); }",
+  "}",
   "const hm = d => new Date(d * 1000).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', hour12: !prefs.clock24});",
   "const hue = s => Math.abs([...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7)) % 360;",
   "const fmt = n => !n ? '' : n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : (n / 1048576).toFixed(1) + ' MB';",
@@ -575,7 +591,7 @@ const HTML = [
   "function headerFor() {",
   "  const c = chats[active], has = !!c;",
   "  ['#bMedia', '#bMute', '#bInfo', '#hsep'].forEach(s => $(s).hidden = !has);",
-  "  $('#hIc').innerHTML = has ? ic(typeIcon(c.type), 20) : '';",
+  "  $('#hIc').innerHTML = has ? `<span style=\"display:flex;align-items:center;gap:6px\">${av(c.id, c.title, 26)}${ic(typeIcon(c.type), 20)}</span>` : ''",
   "  $('#title').textContent = has ? c.title : 'Bot Chat'; $('#sub').textContent = has ? c.type + (c.username ? ' - @' + c.username : '') + ' - ' + c.id : '';",
   "  muteBtn();",
   "}",
@@ -620,7 +636,7 @@ const HTML = [
   "  const gut = first ? `<a class=\"avb\" ${uid ? `data-u=\"${uid}\"` : ''}>${av(uid, name, 40, {user: true})}</a>` : `<time class=\"ht\">${hm(m.date)}</time>`;",
   "  const tools = `<div class=\"tools\"><button class=\"ib\" data-act=\"reply\" title=\"Reply\">${ic('reply', 16)}</button>${m.out && m.text ? `<button class=\"ib\" data-act=\"edit\" title=\"Edit\">${ic('edit', 16)}</button>` : ''}${m.text ? `<button class=\"ib\" data-act=\"copy\" title=\"Copy text\">${ic('copy', 16)}</button>` : ''}<button class=\"ib dg\" data-act=\"del\" title=\"Delete\">${ic('trash', 16)}</button></div>`;",
   "  const stat = m.out ? `<span class=\"stt\" title=\"Sent to Telegram\">${ic('check', 12)}</span>` : '';",
-  "  const rcs = m.reactions && m.reactions.length ? `<div class=\"rcs\">${m.reactions.map(r => `<button class=\"rc${r.me ? ' on' : ''}\" data-rc=\"${esc(r.emoji)}\" title=\"${r.count} reaction${r.count > 1 ? 's' : ''}\">${r.emoji}${r.count > 1 ? `<span>${r.count}</span>` : ''}</button>`).join('')}<button class=\"rc add\" data-act=\"react\" title=\"Add reaction\">${ic('smile', 14)}</button></div>` : '';",
+  "  const rcs = m.svc ? '' : `<div class=\"rcs\">${(m.reactions || []).map(r => `<button class=\"rc${r.me ? ' on' : ''}\" data-rc=\"${esc(r.emoji)}\" title=\"${r.count} reaction${r.count > 1 ? 's' : ''}\">${r.emoji}${r.count > 1 ? `<span>${r.count}</span>` : ''}</button>`).join('')}<button class=\"rc add\" data-act=\"react\" title=\"Add reaction\">${ic('smile', 14)}</button></div>`;",
   "  return `<div class=\"msg ${first ? 'first' : ''}${m.pending ? ' pending' : ''}\" data-id=\"${m.id}\"><div class=\"gut\">${gut}</div><div>${head}${quote}${m.text ? `<div class=\"t\">${linkify(m.text)}${edTag}${stat}</div>` : ''}${mediaHTML(m.file, m)}${!m.text && (edTag || stat) ? `<div>${edTag}${stat}</div>` : ''}${m.poll ? pollHTML(m.poll) : ''}${rcs}</div>${tools}</div>`;",
   "}",
   "function renderMsgs(jump) {",
@@ -678,9 +694,10 @@ const HTML = [
   "  } catch (x) { toast(x.message); }",
   "}",
   "$('#msgs').onclick = e => {",
-  "  const act = e.target.closest('[data-act]'), lb = e.target.closest('[data-lb]'), u = e.target.closest('[data-u]'), g = e.target.closest('[data-go]'), ed = e.target.closest('[data-ed]'), rc = e.target.closest('[data-rc]');",
+  "  const act = e.target.closest('[data-act]'), lb = e.target.closest('[data-lb]'), u = e.target.closest('[data-u]'), g = e.target.closest('[data-go]'), ed = e.target.closest('[data-ed]'), rc = e.target.closest('[data-rc]'), tm = e.target.closest('[data-tme]');",
   "  if (act) doAct(act.dataset.act, msgById(act.closest('.msg').dataset.id));",
   "  else if (rc) toggleReact(msgById(rc.closest('.msg').dataset.id), rc.dataset.rc);",
+  "  else if (tm) { e.preventDefault(); openRef(tm.dataset.tme); }",
   "  else if (lb) openViewer(lb.dataset.lb);",
   "  else if (u) showInfo(active, u.dataset.u);",
   "  else if (g) jumpTo(g.dataset.go);",
@@ -942,13 +959,14 @@ const HTML = [
   "const kb = (...a) => a.map(x => `<kbd>${x}</kbd>`).join(' + ');",
   "const KEYS = [",
   "  [kb('Esc'), 'Close the open dialog or viewer, cancel a reply or edit, or leave the chat'],",
-  "  [kb('?'), 'Show this list of shortcuts'], [kb('Ctrl', 'K'), 'Search chats, messages and people'],",
+  "  [kb('?'), 'Show this list of shortcuts'], [kb('Ctrl', 'K') + ' / ' + kb('Ctrl', 'F'), 'Search chats, messages and people'],",
   "  [kb('Alt', 'Up') + ' / ' + kb('Alt', 'Down'), 'Previous or next chat'],",
   "  [kb('Alt', 'Shift', 'Up') + ' / ' + kb('Down'), 'Previous or next chat with unread messages'],",
   "  [kb('Ctrl', 'B'), 'Collapse or expand the sidebar'], [kb('Ctrl', ','), 'Open settings'],",
   "  [kb('Alt', 'I'), 'Chat or group info'], [kb('Alt', 'M'), 'Shared media, files and links'], [kb('Ctrl', 'U'), 'Attach files'],",
   "  [kb('Enter') + ' / ' + kb('Shift', 'Enter'), 'Send / new line'],",
   "  [kb('Up'), 'In an empty message box: edit your last message'],",
+  "  ['t.me links and @mentions', 'Open the linked chat or profile in the app'],",
   "  [\'Right-click / long-press\', \'Menu on messages, avatars, chats and the chat title\'],",
   "  [kb('Left') + ' / ' + kb('Right'), 'In the viewer: previous or next photo or video'],",
   "  [kb('+') + ' ' + kb('-') + ' ' + kb('0') + ' ' + kb('1'), 'In the viewer: zoom in, zoom out, fit to screen, actual size'],",
@@ -964,7 +982,7 @@ const HTML = [
   "    <div class=\"fld\"><b>Accent color</b><div class=\"sws\">${ACCENTS.map(c => `<button class=\"swc ${prefs.accent === c ? 'on' : ''}\" style=\"background:${c}\" data-set=\"accent\" data-v=\"${c}\" title=\"${c}\" aria-label=\"Accent ${c}\"></button>`).join('')}<input type=\"color\" value=\"${prefs.accent}\" data-p=\"accent\" aria-label=\"Custom accent color\"></div></div>",
   "    ${rng('font', 'Text size', 12, 20, 'px')}${rng('radius', 'Corner roundness', 0, 16, 'px')}",
   "    <div class=\"fld\"><b>Message spacing</b>${seg('density', [['cozy', 'Cozy'], ['compact', 'Compact']])}</div>",
-  "    ${sw('avatars', 'Show avatars in messages')}${sw('clock24', '24-hour clock')}",
+  "    ${sw('clock24', '24-hour clock')}",
   "    <div class=\"fld\"><b>Sidebar</b><div class=\"btns\" style=\"justify-content:flex-start\"><button class=\"btn sec\" data-act2=\"sb300\">Reset width</button><button class=\"btn sec\" data-act2=\"sbtoggle\">Collapse or expand</button></div></div>`;",
   "  if (t === 'notifications') {",
   "    const perm = !canOS() ? 'Not supported in this browser' : { granted: 'Allowed', denied: 'Blocked in browser settings', default: 'Not asked yet' }[Notification.permission];",
@@ -984,7 +1002,7 @@ const HTML = [
   "  const nav = [['appearance', 'Appearance', 'palette'], ['notifications', 'Notifications', 'bell'], ['media', 'Media', 'image'], ['keys', 'Keyboard', 'keyboard'], ['account', 'Account', 'user']];",
   "  const c = openModal(`<h3>Settings</h3><div class=\"set\"><nav>${nav.map(([k, l, i]) => `<button class=\"${k === t ? 'on' : ''}\" data-tab=\"${k}\">${ic(i, 16)}${l}</button>`).join('')}</nav><div class=\"pane\">${settingsPane(t)}</div></div><div class=\"btns\"><button class=\"btn sec\" id=\"cl\">Close</button></div>`, 'wide');",
   "  $('#cl').onclick = closeModal;",
-  "  const setPref = (k, v) => { prefs[k] = v; savePrefs(); applyPrefs(); bellBtn(); if (['avatars', 'clock24', 'density', 'imgSize', 'gif'].includes(k)) renderMsgs(); if (k === 'desktop') banner(); };",
+  "  const setPref = (k, v) => { prefs[k] = v; savePrefs(); applyPrefs(); bellBtn(); if (['clock24', 'density', 'imgSize', 'gif'].includes(k)) renderMsgs(); if (k === 'desktop') banner(); };",
   "  c.onclick = async e => {",
   "    const tb = e.target.closest('[data-tab]'), st = e.target.closest('[data-set]'), a2 = e.target.closest('[data-act2]');",
   "    if (tb) return showSettings(tb.dataset.tab);",
@@ -1027,7 +1045,7 @@ const HTML = [
   "    else if (active !== null) { if (typing) document.activeElement.blur(); leaveChat(); }",
   "    return;",
   "  }",
-  "  if (mod && k === \'k\') { e.preventDefault(); if ($(\'#app\').classList.contains(\'cmp\')) openSearch(); else { $(\'#q\').focus(); $(\'#q\').select(); } }",
+  "  if (mod && (k === \'k\' || k === \'f\')) { e.preventDefault(); if ($(\'#app\').classList.contains(\'cmp\')) openSearch(); else { $(\'#q\').focus(); $(\'#q\').select(); } }",
   "  else if (mod && e.key === ',') { e.preventDefault(); showSettings(); }",
   "  else if (mod && k === 'b') { e.preventDefault(); toggleSb(); }",
   "  else if (mod && k === 'u' && active !== null) { e.preventDefault(); $('#pickF').click(); }",
@@ -1105,6 +1123,7 @@ async function avatarFid(s, id, big, isU) {
 
 // ---------- Per-account sessions & chat store ----------
 const S = new Map(), sessions = new Map();
+for (const [sid, v] of Object.entries(db.sessions = db.sessions || {})) if (db.users[v.user] && Date.now() - v.created < 30 * 24 * 3600e3) sessions.set(sid, v.user); else delete db.sessions[sid];
 function boot(u) {
   const s = { user: u, token: db.users[u].token, me: db.users[u].me, offset: 0, gen: 0, chats: {}, clients: new Set(), av: new Map(), file: path.join(DATADIR, u + '.json') };
   try { s.chats = JSON.parse(fs.readFileSync(s.file, 'utf8')).chats || {}; } catch {}
@@ -1261,6 +1280,8 @@ const hashPw = (pw, salt) => crypto.scryptSync(pw, salt, 64);
 const cookie = req => Object.fromEntries((req.headers.cookie || '').split(';').map(c => c.trim().split('=')).filter(a => a[0]));
 function signIn(res, u) {
   const sid = crypto.randomBytes(24).toString('hex'); sessions.set(sid, u);
+  db.sessions[sid] = { user: u, created: Date.now() };
+  saveDb();
   res.setHeader('set-cookie', `sid=${sid}; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000`);
 }
 const state = s => ({ user: s.user, me: s.me, chats: Object.values(s.chats).map(summary) });
@@ -1300,7 +1321,7 @@ http.createServer(async (req, res) => {
       if (!ok) { await sleep(500); return json(res, { error: 'Wrong username or password' }, 401); }
       signIn(res, u); return json(res, state(S.get(u) || boot(u)));
     }
-    if (p === '/api/signout') { sessions.delete(sid); res.setHeader('set-cookie', 'sid=; Max-Age=0; Path=/'); return json(res, {}); }
+    if (p === '/api/signout') { sessions.delete(sid); if (sid && db.sessions[sid]) { delete db.sessions[sid]; saveDb(); } res.setHeader('set-cookie', 'sid=; Max-Age=0; Path=/'); return json(res, {}); }
     if (!s) return json(res, { error: 'Please sign in' }, 401);
 
     let m;
@@ -1350,7 +1371,7 @@ http.createServer(async (req, res) => {
     }
     if (p === '/api/react' && req.method === 'POST') {
       const { chat_id, message_id, emoji } = JSON.parse(await readBody(req));
-      await api(s, 'setMessageReaction', { chat_id: cid(chat_id), message_id, reaction: emoji ? [{ type: 'reaction_emoji', emoji }] : [] });
+      try { await api(s, 'setMessageReaction', { chat_id: cid(chat_id), message_id, reaction: emoji ? [{ type: 'reaction_emoji', emoji }] : [] }); } catch (e) { throw bad('Reaction failed - Telegram only lets the bot react and see reactions in chats where it is an admin (never in 1:1 chats). ' + e.message); }
       const c = s.chats[chat_id], mm = c && c.msgs.find(x => x.id === message_id);
       if (mm) {
         const rs = new Map((mm.reactions || []).map(r => [r.emoji, { ...r }]));

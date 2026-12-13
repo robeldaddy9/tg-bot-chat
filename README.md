@@ -23,6 +23,9 @@ Set a custom port with `PORT=8080 node server.js`.
 
 ## Notes
 
-- Data is stored locally in `accounts.json` (password hashes + bot tokens, written with `0600`) and `data/` (chat history). Keep them private.
-- Reactions from other people stream in only when your bot is an **admin** in that chat (Telegram limitation); bot-set reactions apply instantly on your side.
+- Data is stored locally in `accounts.json` (password hashes + bot tokens + login sessions, written with `0600`) and `data/` (chat history). Keep them private.
+- You stay signed in across server restarts (sessions persist for 30 days, matching the login cookie).
+- Message avatars are always shown; the old "Show avatars" setting was removed.
+- Reactions from other people stream in only when your bot is an **admin** in that chat (Telegram limitation), and bots can never be admins of 1:1 chats — so reactions only work in groups/channels where the bot is admin. Bot-set reactions apply instantly on your side.
+- `t.me` links and `@mentions` in messages open the target chat or profile inside the app; `Ctrl+F`/`Ctrl+K` focuses search.
 - Message/people search covers history already loaded by the app — the Bot API has no server-side search.
